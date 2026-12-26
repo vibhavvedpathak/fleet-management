@@ -1,0 +1,4 @@
+# Files that run inside Linux containers must keep Linux line endings, also on Windows.
+* text=auto
+*.sh text eol=lf
+*.zip binary

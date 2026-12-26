@@ -1,0 +1,127 @@
+{
+  "realm": "fleet",
+  "displayName": "Fleet platform (local demo)",
+  "enabled": true,
+  "organizationsEnabled": true,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      { "name": "dispatcher", "description": "Uses the dashboard" },
+      { "name": "rider", "description": "Uses the rider page" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "fleet-web",
+      "name": "Dashboard and rider page",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "defaultClientScopes": ["basic", "profile", "email", "roles", "acr", "web-origins", "organization"],
+      "protocolMappers": [
+        {
+          "name": "audience for the api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.custom.audience": "fleet-api", "access.token.claim": "true", "id.token.claim": "false" }
+        },
+        {
+          "name": "company of the user",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-organization-membership-mapper",
+          "config": {
+            "claim.name": "company",
+            "jsonType.label": "JSON",
+            "multivalued": "true",
+            "addOrganizationId": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "organizations": [
+    {
+      "id": "a1f0c0de-0000-4000-8000-000000000001",
+      "name": "Saffron Kite",
+      "alias": "saffron-kite",
+      "enabled": true,
+      "domains": [{ "name": "saffronkite.example", "verified": true }],
+      "attributes": { "demo_fleets": ["west-bike", "west-reefer"] },
+      "members": [
+        { "username": "dispatcher@saffronkite.example", "membershipType": "UNMANAGED" },
+        { "username": "rider@saffronkite.example", "membershipType": "UNMANAGED" }
+      ]
+    },
+    {
+      "id": "a1f0c0de-0000-4000-8000-000000000002",
+      "name": "Monsoon Basket",
+      "alias": "monsoon-basket",
+      "enabled": true,
+      "domains": [{ "name": "monsoonbasket.example", "verified": true }],
+      "attributes": { "demo_fleets": ["east-bike", "east-reefer"] },
+      "members": [
+        { "username": "dispatcher@monsoonbasket.example", "membershipType": "UNMANAGED" },
+        { "username": "rider@monsoonbasket.example", "membershipType": "UNMANAGED" }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "b2f0c0de-0000-4000-8000-000000000001",
+      "username": "dispatcher@saffronkite.example",
+      "email": "dispatcher@saffronkite.example",
+      "emailVerified": true,
+      "firstName": "Asha",
+      "lastName": "Demo",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "realmRoles": ["default-roles-fleet", "dispatcher"]
+    },
+    {
+      "id": "b2f0c0de-0000-4000-8000-000000000002",
+      "username": "rider@saffronkite.example",
+      "email": "rider@saffronkite.example",
+      "emailVerified": true,
+      "firstName": "Ravi",
+      "lastName": "Demo",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "realmRoles": ["default-roles-fleet", "rider"]
+    },
+    {
+      "id": "b2f0c0de-0000-4000-8000-000000000003",
+      "username": "dispatcher@monsoonbasket.example",
+      "email": "dispatcher@monsoonbasket.example",
+      "emailVerified": true,
+      "firstName": "Meera",
+      "lastName": "Demo",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "realmRoles": ["default-roles-fleet", "dispatcher"]
+    },
+    {
+      "id": "b2f0c0de-0000-4000-8000-000000000004",
+      "username": "rider@monsoonbasket.example",
+      "email": "rider@monsoonbasket.example",
+      "emailVerified": true,
+      "firstName": "Imran",
+      "lastName": "Demo",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo1234", "temporary": false }],
+      "realmRoles": ["default-roles-fleet", "rider"]
+    }
+  ]
+}

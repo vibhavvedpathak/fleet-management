@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Live fleet simulator</title>
+<meta name="claude:search" content="A real-time simulator for delivery fleets: quick-commerce e-bikes and refrigerated electric mini-trucks and three-wheelers in Indian cities. Shows each vehicle's status, battery and alerts, with new readings every 10 seconds, 1 minute or 5 minutes. A person filters by fleet, picks a vehicle, sees its charts and latest sensor reading, and can trigger faults. White page with a mint header band; similar to a telematics or IoT device dashboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0d0c);--ink:light-dark(#0b0d0c,#f1f5f2);--soft:light-dark(#56605a,#a3afa8);--line:light-dark(#dde3df,#2a312d);--field:light-dark(#b8f5d0,#12372a);--pick:light-dark(#e9fbf0,#14241c);--batt:light-dark(#257de0,#338ced);--temp:light-dark(#d9541a,#e76624);--bad:light-dark(#b3201f,#ff8f8c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:28px max(5vw,16px)}.in{max-width:1240px;margin:auto}
+header{background:var(--field)}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:26px}h3{font-size:16px;margin:0;font-weight:600}
+p{margin:0;max-width:68ch}small,.soft{color:var(--soft);font-size:14px}header small{color:inherit}
+.top{display:flex;flex-wrap:wrap;gap:20px 48px;justify-content:space-between;align-items:end}
+.next{display:flex;gap:28px;align-items:end;flex-wrap:wrap}.big{font-size:36px;font-weight:700;font-variant-numeric:tabular-nums}
+label{display:grid;gap:4px;font-size:14px}
+select,button{font:inherit;min-height:44px;padding:0 14px;border:1.5px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--pick)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--batt);outline-offset:2px}
+#vans{list-style:none;margin:0;padding:0}
+#vans button{display:grid;grid-template-columns:140px minmax(0,1.5fr) minmax(0,1.3fr) minmax(0,1.1fr) 76px;gap:16px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 10px;min-height:56px}
+#vans button[aria-pressed=true]{background:var(--pick);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);border-radius:8px}
+#vans .t{white-space:nowrap;text-align:right}#vans b{font-weight:600}#vans span{display:block}.al{color:var(--bad);font-weight:600;font-size:14px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--batt);border-radius:4px}
+.num{font-variant-numeric:tabular-nums}
+.new{animation:f 1.6s}@keyframes f{from{background:var(--field)}}
+@media(prefers-reduced-motion:reduce){.new{animation:none}}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-top:24px}
+.ch{position:relative}.ch svg{display:block;width:100%;height:220px;touch-action:pan-y}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap}
+text{font:13px Inter,sans-serif;fill:var(--soft)}
+.fs{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+pre{overflow-x:auto;margin:12px 0 0;padding:16px;border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:end}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}#vans button{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 14px}#vans .t{text-align:right}}
+</style></head><body>
+<header class="band"><div class="in top">
+<div><h1>Live fleet simulator</h1><p id="sub">Starting the vehicles…</p></div>
+<div class="next"><div><small>Next reading in</small><div class="big" id="count" role="timer">–</div></div>
+<label for="every">Send a reading every<select id="every"><option value="10">10 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option></select></label></div>
+</div></header>
+<main>
+<section class="band" style="padding-block:16px 8px"><div class="in"><div class="fs" id="filter" role="group" aria-label="Fleet"></div><ul id="vans" aria-label="Vehicles"></ul></div></section>
+<section class="band"><div class="in">
+<div class="row"><div><h2 id="name"></h2><p class="soft" id="about"></p></div>
+<label for="hours">Show<select id="hours"><option value="1">Last hour</option><option value="6" selected>Last 6 hours</option><option value="24">Last 24 hours</option></select></label></div>
+<div class="two">
+<div><h3>Battery, %</h3><div class="ch" id="c1"></div></div>
+<div><h3 id="t2"></h3><div class="ch" id="c2"></div></div>
+</div>
+<div class="two">
+<div><h3>Break something on this vehicle</h3><div class="fs" id="faults"></div><p class="soft" id="fnote">Each problem lasts 45 minutes, or until you press it again. The effect builds up over the next readings.</p></div>
+<div><h3>Latest reading, exactly as your app receives it</h3><pre id="raw"></pre></div>
+</div></div></section>
+</main>
+<script type="module">
+import { Simulator, TYPES, alertsFor } from './sim/index.js';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const STATUS = {
+  charging: 'Charging at depot', parked: 'Parked', loading: 'Loading at depot', driving: 'Driving to', delivering: 'Delivering at', returning: 'Returning to', stranded: 'Stranded',
+  waiting: 'Waiting for an order', packing: 'Packing an order', riding: 'Riding to', handover: 'Handing over to', swapping: 'Swapping battery', broken_down: 'Broken down',
+};
+const MOVING = ['driving', 'delivering', 'returning', 'riding', 'handover'];
+const latest = new Map(), hist = new Map(), active = new Map();
+let src, info = [], sel, only = '', fresh = new Set();
+
+const take = (r) => { latest.set(r.vehicle_id, r); hist.get(r.vehicle_id)?.push(r); fresh.add(r.vehicle_id); };
+
+// Source 1: the local server. Source 2: the same engine running inside this page.
+async function fromServer() {
+  const res = await fetch('/api/config');
+  if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error('no server');
+  let cfg = await res.json();
+  let sync = performance.now();
+  info = cfg.vehicles;
+  const call = async (path, method, body) => {
+    const r = await fetch(path, { method, body: body && JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    return r.json();
+  };
+  for (const v of await call('/api/vehicles', 'GET')) if (v.latest) latest.set(v.vehicle_id, v.latest);
+  new EventSource('/api/stream').onmessage = (e) => { take(JSON.parse(e.data)); draw(); };
+  return {
+    now: () => cfg.now + (performance.now() - sync) * cfg.speed, every: () => cfg.interval_s, tick() {},
+    load: async (id) => hist.set(id, await call(`/api/vehicles/${id}/history`, 'GET')),
+    setEvery: async (s) => { cfg = await call('/api/interval', 'PUT', { seconds: s }); sync = performance.now(); },
+    fault: (id, type) => call(`/api/vehicles/${id}/faults`, 'POST', { type }), clear: (id) => call(`/api/vehicles/${id}/faults`, 'DELETE'),
+  };
+}
+function inPage() {
+  const fleet = new Simulator({ startMs: Simulator.warmStart(Date.now()) });
+  info = fleet.info();
+  for (const v of info) hist.set(v.vehicle_id, []);
+  fleet.advanceTo(Date.now(), take);
+  fresh.clear();
+  return {
+    now: () => Date.now(), every: () => fleet.intervalS,
+    tick() { fleet.advanceTo(Date.now(), take); if (fresh.size) draw(); },
+    load: async () => {}, setEvery: async (s) => fleet.setInterval(s),
+    fault: async (id, t) => fleet.setFault(id, t), clear: async (id) => fleet.clearFaults(id),
+  };
+}
+
+const time = (ms, zone) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: zone });
+const value = (r, key) => r[key] ?? r.sensors[key];
+const deg = (t) => `${t.toFixed(1)} °C`;
+
+function chart(box, rows, key, { band, floor, ceil, color, unit, zone }) {
+  const W = box.clientWidth, H = 220, L = 38, R = 12, T = 12, B = 26, end = src.now(), start = end - $('hours').value * 36e5;
+  if (W < 120) return;
+  const pts = rows.filter((r) => Date.parse(r.time) >= start).map((r) => [Date.parse(r.time), value(r, key)]);
+  if (!pts.length) { box.innerHTML = '<p class="soft">No readings in this period.</p>'; return; }
+  let lo = floor ?? Math.min(band[0], ...pts.map((p) => p[1])) - 1, hi = ceil ?? Math.max(band[1], ...pts.map((p) => p[1])) + 1;
+  const x = (t) => L + ((t - start) / (end - start)) * (W - L - R), y = (v) => T + ((hi - v) / (hi - lo)) * (H - T - B);
+  const raw = (hi - lo) / 4, stepV = [1, 2, 5, 10, 20, 25].find((s) => s >= raw) ?? 25;
+  let g = '';
+  if (band) { const a = y(Math.min(hi, band[1])), b = y(Math.max(lo, band[0])); g += `<rect x="${L}" y="${a}" width="${W - L - R}" height="${b - a}" fill="var(--field)" opacity=".55"/>`; }
+  for (let v = Math.ceil(lo / stepV) * stepV; v <= hi; v += stepV) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let i = 0; i <= 3; i++) { const t = start + ((end - start) * i) / 3; g += `<text x="${x(t)}" y="${H - 6}" text-anchor="${['start', 'middle', 'middle', 'end'][i]}">${time(t, zone)}</text>`; }
+  let d = '';
+  pts.forEach(([t, v], i) => { d += `${i && t - pts[i - 1][0] < 9e5 ? 'L' : 'M'}${x(t).toFixed(1)} ${y(v).toFixed(1)}`; }); // a gap in the line means no signal
+  const [lt, lv] = pts.at(-1);
+  if (band) g += `<text x="${L + 6}" y="${y(Math.min(hi, band[1])) + 15}">Safe range ${band[0]} to ${band[1]} °C</text>`;
+  box.innerHTML = `<svg role="img" aria-label="${esc(key.replaceAll('_', ' '))}, latest ${lv}${unit}">${g}<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(lt)}" cy="${y(lv)}" r="4" fill="${color}" stroke="var(--bg)" stroke-width="2"/><line class="h" y1="${T}" y2="${H - B}" stroke="var(--ink)" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+  const svg = box.firstChild, tip = box.lastChild, h = svg.querySelector('.h');
+  svg.onpointermove = (e) => {
+    const t = start + ((e.clientX - svg.getBoundingClientRect().left - L) / (W - L - R)) * (end - start);
+    const p = pts.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a));
+    h.setAttribute('x1', x(p[0])); h.setAttribute('x2', x(p[0])); h.setAttribute('visibility', 'visible');
+    tip.hidden = false; tip.textContent = `${time(p[0], zone)}  ${p[1]}${unit}`;
+    tip.style.left = `${Math.max(0, Math.min(W - tip.offsetWidth, x(p[0]) + 8))}px`;
+  };
+  svg.onpointerleave = () => { tip.hidden = true; h.setAttribute('visibility', 'hidden'); };
+}
+
+function drawFilter() {
+  const fleets = new Map(info.map((v) => [v.fleet_id, v.fleet]));
+  $('filter').innerHTML = [['', `All ${info.length}`], ...fleets].map(([id, name]) => `<button type="button" id="o-${esc(id)}" data-o="${esc(id)}" aria-pressed="${id === only}">${esc(name)}</button>`).join('');
+}
+function drawList() {
+  const now = src.now();
+  $('vans').innerHTML = info.filter((v) => !only || v.fleet_id === only).map((v) => {
+    const r = latest.get(v.vehicle_id), al = alertsFor(v, r, now, src.every());
+    if (!r) return '';
+    const s = r.sensors, what = STATUS[r.status] + (MOVING.includes(r.status) && r.destination ? ` ${r.destination}` : '');
+    const extra = v.type === 'reefer' ? (s.fridge_on ? `Fridge ${deg(s.fridge_temp_c)}` : 'Fridge off') : `${s.deliveries_today} deliveries today`;
+    return `<li><button type="button" id="b-${esc(v.vehicle_id)}" data-id="${esc(v.vehicle_id)}" aria-pressed="${v.vehicle_id === sel}" class="${fresh.has(v.vehicle_id) ? 'new' : ''}"><b>${esc(v.vehicle_id)}</b><span><span>${esc(what)}</span><small>${esc(v.model)}, ${esc(v.city)}</small></span><span class="num">${r.battery_pct}%${r.charge_power_kw > 0 ? `, charging at ${r.charge_power_kw} kW` : ''}<span class="bar"><i style="width:${r.battery_pct}%"></i></span></span><span class="num">${extra}${al.length ? `<span class="al">⚠ ${esc(al.join(', '))}</span>` : ''}</span><small class="num t">${time(Date.parse(r.time), v.time_zone)}</small></button></li>`;
+  }).join('');
+}
+function drawVan() {
+  const v = info.find((i) => i.vehicle_id === sel), rows = hist.get(sel) ?? [];
+  $('name').textContent = sel;
+  const kind = TYPES[v.type], c = kind.chart, zone = v.time_zone;
+  $('about').textContent = `${v.model} with a ${v.battery_kwh} kWh battery, ${v.summary}. Times are ${v.city} time.`;
+  $('t2').textContent = `${c.label}, ${c.unit}`;
+  chart($('c1'), rows, 'battery_pct', { floor: 0, ceil: 100, color: 'var(--batt)', unit: '%', zone });
+  chart($('c2'), rows, c.key, { band: v.safe, color: 'var(--temp)', unit: ` ${c.unit}`, zone });
+  $('raw').textContent = JSON.stringify(latest.get(sel), null, 2);
+  $('faults').innerHTML = Object.entries(kind.faults).map(([k, l]) => `<button type="button" id="f-${k}" data-f="${k}" aria-pressed="${active.get(sel)?.has(k) ?? false}">${l}</button>`).join('');
+}
+function draw() {
+  const focus = document.activeElement?.id;
+  drawList(); drawVan(); fresh.clear();
+  if (focus) $(focus)?.focus({ preventScroll: true });
+}
+function firstActive() {
+  const list = info.filter((v) => !only || v.fleet_id === only);
+  return (list.find((v) => MOVING.includes(latest.get(v.vehicle_id)?.status)) ?? list[0]).vehicle_id;
+}
+async function pick(id) { sel = id; await src.load(id); draw(); }
+
+$('vans').onclick = (e) => { const b = e.target.closest('button'); if (b) pick(b.dataset.id); };
+$('hours').onchange = draw;
+$('filter').onclick = (e) => {
+  const id = e.target.dataset.o; if (id === undefined) return;
+  only = id; drawFilter(); $(`o-${id}`).focus();
+  pick(firstActive());
+};
+$('every').onchange = async (e) => { await src.setEvery(+e.target.value); draw(); };
+$('faults').onclick = async (e) => {
+  const k = e.target.dataset.f; if (!k) return;
+  const set = active.get(sel) ?? new Set(); active.set(sel, set);
+  if (set.has(k)) { set.delete(k); await src.clear(sel); for (const f of set) await src.fault(sel, f); }
+  else { set.add(k); await src.fault(sel, k); setTimeout((id) => { active.get(id)?.delete(k); }, 45 * 6e4, sel); }
+  draw();
+};
+
+try { src = await fromServer(); } catch { src = inPage(); }
+$('every').value = src.every();
+$('sub').textContent = `${info.length} simulated e-bikes and refrigerated EVs in ${[...new Set(info.map((v) => v.city))].join(' and ')}, following the real clock. No real vehicles.`;
+drawFilter();
+await pick(firstActive());
+setInterval(() => {
+  src.tick();
+  const iv = src.every() * 1000, left = Math.ceil((iv - (src.now() % iv)) / 1000);
+  $('count').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}, 250);
+const ro = new ResizeObserver(() => drawVan()); ro.observe($('c1'));
+</script></body></html>

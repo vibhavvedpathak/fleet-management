@@ -1,0 +1,11 @@
+{
+  "name": "fleet-simulator",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time simulator for delivery fleets: e-bikes and refrigerated mini-trucks and three-wheelers",
+  "engines": { "node": ">=20.10" },
+  "scripts": { "start": "node server.js", "test": "node --test", "page": "node scripts/build-page.js" },
+  "optionalDependencies": { "mqtt": "^5.0.0" },
+  "devDependencies": { "aedes": "^0.51.0" }
+}

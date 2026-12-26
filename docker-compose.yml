@@ -1,0 +1,146 @@
+# The whole platform on one computer. Start it with: docker compose up --build --wait
+#
+# Every published port starts with 127.0.0.1, so other computers in the network cannot connect.
+# The passwords here are for this local demo only. .env can replace them (see .env.example).
+name: fleet
+
+services:
+  db:
+    image: postgis/postgis:18-3.7
+    environment:
+      POSTGRES_DB: fleet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-admin}
+      FLEET_OWNER_PASSWORD: ${FLEET_OWNER_PASSWORD:-local-only-owner}
+      FLEET_APP_PASSWORD: ${FLEET_APP_PASSWORD:-local-only-app}
+      FLEET_WORKER_PASSWORD: ${FLEET_WORKER_PASSWORD:-local-only-worker}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./infra/postgres/20-roles.sh:/docker-entrypoint-initdb.d/20-roles.sh:ro
+    ports: ["127.0.0.1:5433:5432"] # 5433, because 5432 is often taken by another PostgreSQL
+    healthcheck:
+      # -h 127.0.0.1 waits for the real start, not for the short setup phase before it
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "fleet"]
+      interval: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"] # only passes messages on, so nothing to keep
+    ports: ["127.0.0.1:6380:6379"] # for the automated tests
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  mosquitto:
+    image: eclipse-mosquitto:2.1-alpine
+    volumes: ["./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h 127.0.0.1 -t health -m ok"]
+      interval: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    # Development mode without a volume: the setup file is loaded again whenever the container is new.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-local-only-admin}
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8080 # the address in the browser and in every token
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true" # lets the api use http://keycloak:8080
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx512m
+    volumes: ["./infra/keycloak/realm-fleet.json:/opt/keycloak/data/import/realm-fleet.json:ro"]
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      # The image has no curl, so bash asks the health page itself.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000;
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+          head -1 <&3 | grep -q 200
+      interval: 5s
+      retries: 40
+
+  # Creates or updates the tables, adds the demo companies, then stops.
+  migrate:
+    build: ./apps/backend
+    image: fleet-backend
+    command: ["sh", "-c", "alembic upgrade head && python -m app.demo"]
+    environment:
+      OWNER_DATABASE_URL: postgresql+psycopg://fleet_owner:${FLEET_OWNER_PASSWORD:-local-only-owner}@db:5432/fleet
+      DEMO_REALM_FILE: /demo/realm-fleet.json
+      DEMO_SIMULATOR_DATA: /demo/simulator
+      DEMO_SIMULATOR_URL: http://simulator:4000
+    volumes:
+      - ./infra/keycloak/realm-fleet.json:/demo/realm-fleet.json:ro
+      - ./apps/simulator/public/sim/data:/demo/simulator:ro
+    depends_on:
+      db: { condition: service_healthy }
+      simulator: { condition: service_healthy } # it knows the demo vehicles
+
+  api:
+    image: fleet-backend # built by "migrate"
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgresql+psycopg://fleet_app:${FLEET_APP_PASSWORD:-local-only-app}@db:5432/fleet
+      LOGIN_KEYS_URL: http://keycloak:8080/realms/fleet/protocol/openid-connect/certs
+      REDIS_URL: redis://redis:6379
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      retries: 20
+
+  # Reads the vehicles' messages, stores them and tells the api what changed. Run only one of these.
+  worker:
+    image: fleet-backend # built by "migrate"
+    pull_policy: never
+    command: ["python", "-m", "app.worker_main"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://fleet_worker:${FLEET_WORKER_PASSWORD:-local-only-worker}@db:5432/fleet
+      REDIS_URL: redis://redis:6379
+      MQTT_HOST: mosquitto
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mosquitto: { condition: service_healthy }
+    healthcheck:
+      # The worker touches this file every few seconds while it is connected.
+      test: ["CMD", "python", "-c", "import os,time; assert time.time() - os.path.getmtime('/tmp/worker-alive') < 30"]
+      interval: 5s
+      retries: 20
+
+  web:
+    build: ./apps/web
+    environment:
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      retries: 20
+
+  simulator:
+    build: ./apps/simulator
+    command: ["node", "server.js", "--host", "0.0.0.0", "--mqtt", "mqtt://mosquitto:1883", "--interval", "${READING_SECONDS:-60}", "--start-hour", "${DEMO_START_HOUR:-}"]
+    ports: ["127.0.0.1:4000:4000"]
+    depends_on:
+      mosquitto: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/config').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      retries: 30
+
+volumes:
+  db-data:

@@ -1,0 +1,69 @@
+{
+  "mumbai": {
+    "name": "Mumbai",
+    "timeZone": "Asia/Kolkata",
+    "monthlyTempsC": [
+      [17, 31],
+      [18, 32],
+      [21, 33],
+      [24, 33],
+      [27, 34],
+      [26, 32],
+      [25, 30],
+      [25, 30],
+      [25, 31],
+      [24, 34],
+      [21, 34],
+      [18, 32]
+    ],
+    "traffic": {
+      "rushKmh": 17.5,
+      "normalKmh": 22.5,
+      "rushHours": [
+        [8, 11],
+        [17, 21]
+      ]
+    },
+    "zones": {
+      "west": {
+        "depot": { "name": "Marol MIDC depot", "lat": 19.108, "lon": 72.87 },
+        "stores": [
+          { "name": "Andheri East store", "lat": 19.116, "lon": 72.854 },
+          { "name": "Goregaon East store", "lat": 19.169, "lon": 72.855 },
+          { "name": "Malad East store", "lat": 19.186, "lon": 72.856 },
+          { "name": "Borivali East store", "lat": 19.227, "lon": 72.862 }
+        ],
+        "areas": [
+          { "name": "Andheri East", "lat": 19.116, "lon": 72.854 },
+          { "name": "Jogeshwari East", "lat": 19.143, "lon": 72.855 },
+          { "name": "Goregaon East", "lat": 19.169, "lon": 72.855 },
+          { "name": "Malad East", "lat": 19.186, "lon": 72.856 },
+          { "name": "Kandivali East", "lat": 19.205, "lon": 72.863 },
+          { "name": "Borivali East", "lat": 19.227, "lon": 72.862 },
+          { "name": "Vile Parle East", "lat": 19.101, "lon": 72.845 },
+          { "name": "Kalina", "lat": 19.074, "lon": 72.869 },
+          { "name": "Bandra Kurla Complex", "lat": 19.059, "lon": 72.861 }
+        ]
+      },
+      "east": {
+        "depot": { "name": "Bhandup depot", "lat": 19.146, "lon": 72.934 },
+        "stores": [
+          { "name": "Ghatkopar East store", "lat": 19.083, "lon": 72.912 },
+          { "name": "Chembur store", "lat": 19.055, "lon": 72.898 },
+          { "name": "Mulund West store", "lat": 19.172, "lon": 72.951 },
+          { "name": "Kurla West store", "lat": 19.069, "lon": 72.877 }
+        ],
+        "areas": [
+          { "name": "Mulund West", "lat": 19.172, "lon": 72.951 },
+          { "name": "Vikhroli East", "lat": 19.117, "lon": 72.936 },
+          { "name": "Powai", "lat": 19.119, "lon": 72.907 },
+          { "name": "Ghatkopar East", "lat": 19.083, "lon": 72.912 },
+          { "name": "Kurla West", "lat": 19.069, "lon": 72.877 },
+          { "name": "Chembur", "lat": 19.055, "lon": 72.898 },
+          { "name": "Sion", "lat": 19.047, "lon": 72.863 },
+          { "name": "Wadala", "lat": 19.027, "lon": 72.876 }
+        ]
+      }
+    }
+  }
+}

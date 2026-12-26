@@ -1,0 +1,6 @@
+[
+  { "id": "west-bike", "name": "Quick-commerce e-bikes, Mumbai West", "type": "ebike", "city": "mumbai", "zone": "west", "count": 8 },
+  { "id": "east-bike", "name": "Quick-commerce e-bikes, Mumbai East", "type": "ebike", "city": "mumbai", "zone": "east", "count": 8 },
+  { "id": "west-reefer", "name": "Refrigerated EVs, Mumbai West", "type": "reefer", "city": "mumbai", "zone": "west", "count": 6 },
+  { "id": "east-reefer", "name": "Refrigerated EVs, Mumbai East", "type": "reefer", "city": "mumbai", "zone": "east", "count": 4 }
+]
